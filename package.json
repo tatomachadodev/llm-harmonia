@@ -1,0 +1,13 @@
+{
+  "name": "suporte-ia",
+  "version": "1.0.0",
+  "description": "Aula 2 de LLM (FIA): triagem e atendimento de chamados do laboratório com uma LLM via OpenRouter",
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env server.js",
+    "teste": "node --env-file=.env testes.js"
+  },
+  "engines": {
+    "node": ">=20.6"
+  }
+}
