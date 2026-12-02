@@ -1,11 +1,10 @@
-// Servidor HTTP sem dependências: só módulos do próprio Node.
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { classificar } from "./src/triagem.js";
-import { responder } from "./src/resposta.js";
+import { responder, ultimaPergunta } from "./src/resposta.js";
 
 const PORTA = process.env.PORTA ?? 3000;
-const LIMITE_TEXTO = 1000; // caracteres: texto grande = muitos tokens
+const LIMITE_TEXTO = 1000;
 
 if (!process.env.OPENROUTER_API_KEY && !process.env.LLM_URL?.includes("localhost")) {
   console.warn("Aviso: OPENROUTER_API_KEY não definida. Copie .env.example para .env.");
@@ -29,11 +28,12 @@ const servidor = http.createServer(async (req, res) => {
         return enviarJSON(res, 400, { erro: `Texto acima de ${LIMITE_TEXTO} caracteres.` });
       }
 
-      const triagem = await classificar(texto);           // etapa 1
-      const resposta = await responder(sessao, texto, triagem); // etapa 2
-      console.log(`[chamado] ${triagem.categoria}/${triagem.prioridade}: ${triagem.resumo}`);
+      const anterior = ultimaPergunta(sessao);
+      const triagem = await classificar(texto, anterior);
+      const { resposta, fontes } = await responder(sessao, texto, triagem);
+      console.log(`[pergunta] ${triagem.tipo}/${triagem.nivel}: ${triagem.resumo}`);
 
-      return enviarJSON(res, 200, { triagem, resposta });
+      return enviarJSON(res, 200, { triagem, resposta, fontes });
     } catch (erro) {
       console.error(erro.message);
       return enviarJSON(res, 502, { erro: "Não consegui falar com a LLM agora. Tente de novo." });
@@ -44,7 +44,7 @@ const servidor = http.createServer(async (req, res) => {
 });
 
 servidor.listen(PORTA, () => {
-  console.log(`Suporte IA rodando em http://localhost:${PORTA}`);
+  console.log(`Assistente de Harmonia rodando em http://localhost:${PORTA}`);
 });
 
 function lerCorpo(req) {
