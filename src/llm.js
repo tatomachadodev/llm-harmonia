@@ -1,9 +1,11 @@
-// Única função que conversa com a LLM. O resto do app só chama chamarLLM().
 const URL = process.env.LLM_URL ?? "https://openrouter.ai/api/v1/chat/completions";
 const MODELO = process.env.LLM_MODELO ?? "openrouter/free";
 const CHAVE = process.env.OPENROUTER_API_KEY ?? "";
+const TENTATIVAS = 2;
+const RACIOCINIO = process.env.LLM_RACIOCINIO ?? "low";
+const EH_OPENROUTER = URL.includes("openrouter.ai");
 
-export async function chamarLLM(mensagens, { temperatura = 0.7, maxTokens = 400 } = {}) {
+async function pedir(mensagens, temperatura, maxTokens) {
   const r = await fetch(URL, {
     method: "POST",
     headers: {
@@ -15,6 +17,7 @@ export async function chamarLLM(mensagens, { temperatura = 0.7, maxTokens = 400 
       messages: mensagens,
       temperature: temperatura,
       max_tokens: maxTokens,
+      ...(EH_OPENROUTER && { reasoning: { effort: RACIOCINIO, exclude: true } }),
     }),
   });
 
@@ -23,12 +26,34 @@ export async function chamarLLM(mensagens, { temperatura = 0.7, maxTokens = 400 
   }
 
   const dados = await r.json();
+  const escolha = dados.choices?.[0] ?? {};
+  const motivo = escolha.finish_reason ?? "?";
 
-  // Tokens = custo e tempo. Mostramos no terminal a cada chamada.
   const uso = dados.usage ?? {};
+  const raciocinio = uso.completion_tokens_details?.reasoning_tokens ?? 0;
   console.log(
-    `[tokens] entrada ${uso.prompt_tokens ?? "?"} | saída ${uso.completion_tokens ?? "?"} | modelo ${dados.model ?? MODELO}`
+    `[tokens] entrada ${uso.prompt_tokens ?? "?"} | saída ${uso.completion_tokens ?? "?"} ` +
+      `(raciocínio ${raciocinio}) | ` +
+      `fim ${motivo} | modelo ${dados.model ?? MODELO}`
   );
 
-  return dados.choices?.[0]?.message?.content ?? "";
+  return { texto: (escolha.message?.content ?? "").trim(), motivo };
+}
+
+export async function chamarLLM(mensagens, { temperatura = 0.7, maxTokens = 800 } = {}) {
+  let limite = maxTokens;
+
+  for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
+    const { texto, motivo } = await pedir(mensagens, temperatura, limite);
+
+    if (texto) {
+      if (motivo === "length") console.warn("[aviso] resposta cortada pelo limite de tokens");
+      return texto;
+    }
+
+    console.warn(`[aviso] resposta vazia (fim: ${motivo}), tentativa ${tentativa}/${TENTATIVAS}`);
+    limite *= 2;
+  }
+
+  return "";
 }
