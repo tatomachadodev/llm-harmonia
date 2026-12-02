@@ -3,62 +3,410 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Suporte IA · Laboratório</title>
+<title>Harmonia · assistente de teoria musical</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Young+Serif&display=swap" rel="stylesheet">
 <style>
-  :root { --laranja: #FF822C; --escuro: #1A1A1A; --fundo: #F8F6F0; }
+  :root {
+    --tinta: #1D2340;
+    --papel: #EEF0F5;
+    --marfim: #FBFAF5;
+    --ebano: #262A40;
+    --latao: #D9A21B;
+    --anil: #3F51A8;
+    --cinza: #5D6380;
+    --linha: #CDD1DE;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: var(--fundo); color: var(--escuro); }
-  header { background: var(--laranja); padding: 18px 24px; font-size: 22px; font-weight: 700; }
-  main { max-width: 760px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
-  #conversa { display: flex; flex-direction: column; gap: 12px; min-height: 300px; }
-  .msg { padding: 12px 16px; border-radius: 14px; max-width: 80%; line-height: 1.4; white-space: pre-wrap; }
-  .eu { align-self: flex-end; background: var(--laranja); }
-  .ia { align-self: flex-start; background: #fff; }
-  .etiquetas { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
-  .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--escuro); color: #fff; }
-  .tag.alta { background: #C0392B; }
-  .resumo { font-size: 13px; color: #666; margin-bottom: 6px; }
-  form { display: flex; gap: 8px; }
-  textarea { flex: 1; padding: 12px; font: inherit; border: 2px solid var(--escuro); border-radius: 10px; resize: vertical; }
-  button { padding: 0 22px; font: inherit; font-weight: 700; border: 0; border-radius: 10px; background: var(--escuro); color: #fff; cursor: pointer; }
-  button:disabled { opacity: .5; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font: 17px/1.55 "Atkinson Hyperlegible", system-ui, sans-serif;
+    background: var(--papel);
+    color: var(--tinta);
+    display: flex;
+    flex-direction: column;
+  }
+  :focus-visible { outline: 3px solid var(--latao); outline-offset: 2px; }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 20px clamp(16px, 4vw, 40px) 14px;
+    width: 100%;
+    max-width: calc(980px + 2 * clamp(16px, 4vw, 40px));
+    margin: 0 auto;
+  }
+  .marca h1 {
+    margin: 0;
+    font: 400 34px/1.1 "Young Serif", Georgia, serif;
+    letter-spacing: -0.01em;
+  }
+  .marca p { margin: 4px 0 0; color: var(--cinza); font-size: 15px; }
+  .medidor { text-align: right; color: var(--cinza); font-size: 14px; }
+  .medidor strong { display: block; color: var(--tinta); font-size: 22px; font-variant-numeric: tabular-nums; }
+
+  .teclado-area {
+    background: var(--tinta);
+    padding: 18px clamp(16px, 4vw, 40px) 14px;
+    color: var(--marfim);
+  }
+  .teclado {
+    position: relative;
+    display: flex;
+    height: 120px;
+    max-width: 980px;
+    margin: 0 auto;
+    user-select: none;
+  }
+  .tecla {
+    flex: 1;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+  }
+  .tecla.branca {
+    background: var(--marfim);
+    border-right: 1px solid #C9C6BA;
+    border-radius: 0 0 6px 6px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 8px;
+    font-size: 12px;
+    color: #8A8778;
+  }
+  .tecla.preta {
+    position: absolute;
+    top: 0;
+    width: calc(100% / 14 * 0.6);
+    height: 62%;
+    background: var(--ebano);
+    border-radius: 0 0 4px 4px;
+    z-index: 1;
+    box-shadow: inset 0 -4px 0 #0E1020;
+  }
+  .tecla.acesa.branca { background: var(--latao); color: var(--tinta); font-weight: 700; }
+  .tecla.acesa.preta { background: var(--latao); box-shadow: inset 0 -4px 0 #9C7410; }
+  .tecla.tocando { filter: brightness(0.85); }
+  .teclado-legenda {
+    max-width: 980px;
+    margin: 10px auto 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 15px;
+    min-height: 32px;
+  }
+  .teclado-legenda button {
+    background: transparent;
+    color: var(--marfim);
+    border: 1.5px solid var(--marfim);
+    border-radius: 99px;
+    padding: 4px 14px;
+    font: inherit;
+    font-size: 14px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .teclado-legenda button[hidden] { display: none; }
+
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 16px 8px;
+  }
+  #conversa { display: flex; flex-direction: column; gap: 18px; }
+
+  .boas-vindas h2 { font: 400 24px/1.25 "Young Serif", Georgia, serif; margin: 0 0 6px; }
+  .boas-vindas p { margin: 0 0 14px; color: var(--cinza); max-width: 60ch; }
+  .sugestoes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sugestoes button {
+    font: inherit;
+    font-size: 15px;
+    padding: 8px 14px;
+    border-radius: 99px;
+    border: 1.5px solid var(--tinta);
+    background: transparent;
+    color: var(--tinta);
+    cursor: pointer;
+  }
+  .sugestoes button:hover { background: var(--tinta); color: var(--marfim); }
+
+  .msg { max-width: 64ch; white-space: pre-wrap; }
+  .eu {
+    align-self: flex-end;
+    background: var(--anil);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 18px 18px 4px 18px;
+  }
+  .ia {
+    align-self: flex-start;
+    padding-left: 16px;
+    border-left: 3px solid var(--tinta);
+  }
+  .ia.pensando { color: var(--cinza); border-left-color: var(--linha); }
+  .etiquetas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+  .tag {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 1px 10px;
+    border-radius: 99px;
+    background: var(--tinta);
+    color: var(--marfim);
+  }
+  .tag.nivel { background: transparent; color: var(--tinta); box-shadow: inset 0 0 0 1.5px var(--tinta); }
+  .tag.fora { background: #9B3B3B; }
+  .resumo { font-size: 14px; color: var(--cinza); margin-bottom: 6px; }
+  .rodape {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--linha);
+    font-size: 13px;
+    color: var(--cinza);
+    white-space: normal;
+  }
+  .rodape div + div { margin-top: 2px; }
+
+  form {
+    position: sticky;
+    bottom: 0;
+    background: linear-gradient(transparent, var(--papel) 30%);
+    padding: 20px 16px 18px;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    gap: 8px;
+  }
+  textarea {
+    flex: 1;
+    padding: 12px 14px;
+    font: inherit;
+    border: 2px solid var(--tinta);
+    border-radius: 12px;
+    resize: none;
+    background: #fff;
+    color: var(--tinta);
+  }
+  form button {
+    padding: 0 22px;
+    font: inherit;
+    font-weight: 700;
+    border: 0;
+    border-radius: 12px;
+    background: var(--tinta);
+    color: var(--marfim);
+    cursor: pointer;
+  }
+  form button:disabled { opacity: .5; cursor: wait; }
+
+  @media (max-width: 560px) {
+    .teclado { height: 84px; }
+    .tecla.branca { font-size: 10px; }
+    .medidor { text-align: left; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tecla { transition: background-color .25s; }
+  }
 </style>
 </head>
 <body>
-<header>Suporte do laboratório · atendente virtual</header>
-<main>
-  <div id="conversa">
-    <div class="msg ia">Olá! Descreva o problema e eu faço a triagem e tento resolver.</div>
+<header>
+  <div class="marca">
+    <h1>Harmonia</h1>
+    <p>Tire dúvidas de acordes, escalas, campo harmônico e progressões.</p>
   </div>
-  <form id="form">
-    <textarea id="texto" rows="2" placeholder="Ex.: o PC 12 do LabTec não liga" required></textarea>
-    <button id="enviar">Enviar</button>
-  </form>
+  <div class="medidor" aria-live="polite">
+    <strong id="total-tokens">0</strong>
+    tokens nesta conversa
+  </div>
+</header>
+
+<section class="teclado-area" aria-label="Teclado com as notas da última resposta">
+  <div class="teclado" id="teclado"></div>
+  <div class="teclado-legenda">
+    <span id="legenda">As notas citadas na resposta acendem aqui. Toque nas teclas para ouvir.</span>
+    <button id="ouvir" type="button" hidden>Ouvir as notas</button>
+  </div>
+</section>
+
+<main>
+  <div id="conversa" aria-live="polite">
+    <div class="boas-vindas" id="boas-vindas">
+      <h2>O que você quer entender hoje?</h2>
+      <p>Pergunte sobre teoria e harmonia. Eu respondo com base no material que tenho e aviso quando algo foge disso.</p>
+      <div class="sugestoes">
+        <button type="button">Quais acordes tem em Ré maior?</button>
+        <button type="button">Quais as notas do Cm7?</button>
+        <button type="button">Transpõe C – Am – F – G para Mi</button>
+        <button type="button">Me ajuda a criar uma progressão triste</button>
+      </div>
+    </div>
+  </div>
 </main>
+
+<form id="form">
+  <textarea id="texto" rows="2" maxlength="1000" placeholder="Ex.: o que é uma dominante secundária?" aria-label="Sua pergunta" required></textarea>
+  <button id="enviar">Perguntar</button>
+</form>
+
 <script>
   const sessao = crypto.randomUUID();
   const conversa = document.getElementById("conversa");
   const form = document.getElementById("form");
   const campo = document.getElementById("texto");
   const botao = document.getElementById("enviar");
+  const totalTokens = document.getElementById("total-tokens");
+  const legenda = document.getElementById("legenda");
+  const botaoOuvir = document.getElementById("ouvir");
+  let tokensConversa = 0;
+
+  const ROTULOS = {
+    conceito: "conceito",
+    acorde: "acorde",
+    escala: "escala",
+    campo_harmonico: "campo harmônico",
+    progressao: "progressão",
+    transposicao: "transposição",
+    fora_escopo: "fora do escopo",
+  };
+  const NIVEIS = { iniciante: "iniciante", intermediario: "intermediário", avancado: "avançado" };
+
+  const BRANCAS = ["C", "D", "E", "F", "G", "A", "B"];
+  const SEMITOM = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const PRETAS = [1, 3, 6, 8, 10];
+  const NOMES_PRETAS = { 1: "C# / Db", 3: "D# / Eb", 6: "F# / Gb", 8: "G# / Ab", 10: "A# / Bb" };
+  const OITAVAS = 2;
+  const teclas = new Map();
+
+  function montarTeclado() {
+    const teclado = document.getElementById("teclado");
+    for (let o = 0; o < OITAVAS; o++) {
+      BRANCAS.forEach((nome) => {
+        const t = document.createElement("button");
+        t.type = "button";
+        t.className = "tecla branca";
+        t.textContent = nome;
+        const indice = o * 12 + SEMITOM[nome];
+        t.setAttribute("aria-label", `Tocar ${nome}`);
+        t.addEventListener("click", () => tocar([indice]));
+        teclado.appendChild(t);
+        teclas.set(indice, t);
+      });
+    }
+    const largura = 100 / (OITAVAS * 7);
+    for (let o = 0; o < OITAVAS; o++) {
+      PRETAS.forEach((st) => {
+        const t = document.createElement("button");
+        t.type = "button";
+        t.className = "tecla preta";
+        const brancaAntes = BRANCAS.findIndex((n) => SEMITOM[n] === st - 1);
+        t.style.left = `calc(${(o * 7 + brancaAntes + 1) * largura}% - ${largura * 0.3}%)`;
+        const indice = o * 12 + st;
+        t.setAttribute("aria-label", `Tocar ${NOMES_PRETAS[st]}`);
+        t.addEventListener("click", () => tocar([indice]));
+        teclado.appendChild(t);
+        teclas.set(indice, t);
+      });
+    }
+  }
+
+  function classeDaNota(nota) {
+    const n = nota.replace("♯", "#").replace("♭", "b");
+    let valor = SEMITOM[n[0].toUpperCase()];
+    for (const acidente of n.slice(1)) valor += acidente === "#" ? 1 : -1;
+    return (valor + 12) % 12;
+  }
+
+  function notasDaResposta(texto) {
+    const nota = "[A-G](?:#|b|♯|♭){0,2}(?![A-Za-z0-9])";
+    const sequencia = new RegExp(`${nota}(?:\\s*[–—,-]\\s*${nota}){2,}`, "g");
+    const achadas = texto.match(sequencia);
+    if (!achadas) return [];
+    return achadas[0].split(/\s*[–—,-]\s*/).map((n) => n.trim()).filter(Boolean);
+  }
+
+  function acenderNotas(notas) {
+    teclas.forEach((t) => t.classList.remove("acesa"));
+    if (notas.length === 0) {
+      legenda.textContent = "Nenhuma sequência de notas nesta resposta.";
+      botaoOuvir.hidden = true;
+      return;
+    }
+    const indices = [];
+    let oitava = 0;
+    let anterior = -1;
+    for (const n of notas) {
+      const classe = classeDaNota(n);
+      if (classe <= anterior) oitava = Math.min(oitava + 1, OITAVAS - 1);
+      anterior = classe;
+      const indice = oitava * 12 + classe;
+      indices.push(indice);
+      teclas.get(indice)?.classList.add("acesa");
+    }
+    legenda.textContent = `Notas na resposta: ${notas.join(", ")}`;
+    botaoOuvir.hidden = false;
+    botaoOuvir.onclick = () => tocar(indices, 0.35);
+  }
+
+  let audio;
+  function tocar(indices, intervalo = 0) {
+    audio ??= new AudioContext();
+    const inicio = audio.currentTime;
+    indices.forEach((indice, i) => {
+      const quando = inicio + i * intervalo;
+      const osc = audio.createOscillator();
+      const ganho = audio.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = 261.63 * 2 ** (indice / 12);
+      ganho.gain.setValueAtTime(0.0001, quando);
+      ganho.gain.exponentialRampToValueAtTime(0.25, quando + 0.02);
+      ganho.gain.exponentialRampToValueAtTime(0.0001, quando + 0.9);
+      osc.connect(ganho).connect(audio.destination);
+      osc.start(quando);
+      osc.stop(quando + 1);
+      const tecla = teclas.get(indice);
+      setTimeout(() => tecla?.classList.add("tocando"), i * intervalo * 1000);
+      setTimeout(() => tecla?.classList.remove("tocando"), (i * intervalo + 0.3) * 1000);
+    });
+  }
 
   function adicionar(classe, texto) {
+    document.getElementById("boas-vindas")?.remove();
     const div = document.createElement("div");
     div.className = "msg " + classe;
     div.textContent = texto;
     conversa.appendChild(div);
-    div.scrollIntoView({ behavior: "smooth" });
+    div.scrollIntoView({ behavior: "smooth", block: "end" });
     return div;
   }
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const texto = campo.value.trim();
-    if (!texto) return;
+  function criar(tag, classe, texto) {
+    const el = document.createElement(tag);
+    if (classe) el.className = classe;
+    if (texto !== undefined) el.textContent = texto;
+    return el;
+  }
+
+  function formatar(numero) {
+    return numero.toLocaleString("pt-BR");
+  }
+
+  async function perguntar(texto) {
     adicionar("eu", texto);
     campo.value = "";
     botao.disabled = true;
-    const aguarde = adicionar("ia", "pensando...");
+    const caixa = adicionar("ia pensando", "Pensando na resposta...");
 
     try {
       const r = await fetch("/api/chamado", {
@@ -67,35 +415,64 @@
         body: JSON.stringify({ sessao, texto }),
       });
       const dados = await r.json();
-      aguarde.textContent = "";
-      if (!r.ok) { aguarde.textContent = dados.erro; return; }
-
-      const { categoria, prioridade, resumo } = dados.triagem;
-      const etiquetas = document.createElement("div");
-      etiquetas.className = "etiquetas";
-      for (const [valor, extra] of [[categoria, ""], [prioridade, prioridade === "alta" ? " alta" : ""]]) {
-        const tag = document.createElement("span");
-        tag.className = "tag" + extra;
-        tag.textContent = valor;
-        etiquetas.appendChild(tag);
+      caixa.textContent = "";
+      caixa.classList.remove("pensando");
+      if (!r.ok) {
+        caixa.textContent = dados.erro;
+        return;
       }
-      const linhaResumo = document.createElement("div");
-      linhaResumo.className = "resumo";
-      linhaResumo.textContent = resumo;
-      const corpo = document.createElement("div");
-      corpo.textContent = dados.resposta;
-      aguarde.append(etiquetas, linhaResumo, corpo);
+
+      const { tipo, nivel, resumo } = dados.triagem;
+      const etiquetas = criar("div", "etiquetas");
+      etiquetas.append(
+        criar("span", "tag" + (tipo === "fora_escopo" ? " fora" : ""), ROTULOS[tipo] ?? tipo),
+        criar("span", "tag nivel", NIVEIS[nivel] ?? nivel)
+      );
+
+      const rodape = criar("div", "rodape");
+      if (dados.fontes?.length) {
+        rodape.append(criar("div", "", `Base consultada: ${dados.fontes.join("; ")}`));
+      }
+      const t = dados.tokens;
+      if (t) {
+        const total = t.entrada + t.saida;
+        tokensConversa += total;
+        totalTokens.textContent = formatar(tokensConversa);
+        const chamadas = t.chamadas === 1 ? "1 chamada" : `${t.chamadas} chamadas`;
+        rodape.append(
+          criar("div", "", `${formatar(total)} tokens (entrada ${formatar(t.entrada)}, saída ${formatar(t.saida)}) em ${chamadas}`)
+        );
+      }
+
+      caixa.append(etiquetas, criar("div", "resumo", resumo), criar("div", "", dados.resposta), rodape);
+      acenderNotas(notasDaResposta(dados.resposta));
     } catch {
-      aguarde.textContent = "Servidor fora do ar?";
+      caixa.classList.remove("pensando");
+      caixa.textContent = "Não consegui falar com o servidor. Confira se o npm start está rodando.";
     } finally {
       botao.disabled = false;
       campo.focus();
     }
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const texto = campo.value.trim();
+    if (texto) perguntar(texto);
   });
 
   campo.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
   });
+
+  document.querySelectorAll(".sugestoes button").forEach((b) => {
+    b.addEventListener("click", () => perguntar(b.textContent));
+  });
+
+  montarTeclado();
 </script>
 </body>
 </html>
