@@ -28,12 +28,13 @@ const servidor = http.createServer(async (req, res) => {
         return enviarJSON(res, 400, { erro: `Texto acima de ${LIMITE_TEXTO} caracteres.` });
       }
 
+      const uso = { entrada: 0, saida: 0, chamadas: 0 };
       const anterior = ultimaPergunta(sessao);
-      const triagem = await classificar(texto, anterior);
-      const { resposta, fontes } = await responder(sessao, texto, triagem);
+      const triagem = await classificar(texto, anterior, uso);
+      const { resposta, fontes } = await responder(sessao, texto, triagem, uso);
       console.log(`[pergunta] ${triagem.tipo}/${triagem.nivel}: ${triagem.resumo}`);
 
-      return enviarJSON(res, 200, { triagem, resposta, fontes });
+      return enviarJSON(res, 200, { triagem, resposta, fontes, tokens: uso });
     } catch (erro) {
       console.error(erro.message);
       return enviarJSON(res, 502, { erro: "Não consegui falar com a LLM agora. Tente de novo." });

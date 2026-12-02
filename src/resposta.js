@@ -24,7 +24,7 @@ export function ultimaPergunta(sessao) {
   return historico.findLast((m) => m.role === "user")?.content ?? null;
 }
 
-export async function responder(sessao, texto, triagem) {
+export async function responder(sessao, texto, triagem, uso = null) {
   if (!conversas.has(sessao)) conversas.set(sessao, []);
   const historico = conversas.get(sessao);
 
@@ -50,7 +50,7 @@ export async function responder(sessao, texto, triagem) {
           `### PERGUNTA (tipo: ${triagem.tipo}, nível: ${triagem.nivel})\n${texto}`,
       },
     ];
-    resposta = await chamarLLM(pedido, { temperatura: 0.3 });
+    resposta = await chamarLLM(pedido, { temperatura: 0.3, uso });
     if (!resposta) {
       resposta = "Não consegui gerar a resposta agora. Pode tentar perguntar de novo?";
     }

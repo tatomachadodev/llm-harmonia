@@ -37,14 +37,24 @@ async function pedir(mensagens, temperatura, maxTokens) {
       `fim ${motivo} | modelo ${dados.model ?? MODELO}`
   );
 
-  return { texto: (escolha.message?.content ?? "").trim(), motivo };
+  return {
+    texto: (escolha.message?.content ?? "").trim(),
+    motivo,
+    entrada: uso.prompt_tokens ?? 0,
+    saida: uso.completion_tokens ?? 0,
+  };
 }
 
-export async function chamarLLM(mensagens, { temperatura = 0.7, maxTokens = 800 } = {}) {
+export async function chamarLLM(mensagens, { temperatura = 0.7, maxTokens = 800, uso = null } = {}) {
   let limite = maxTokens;
 
   for (let tentativa = 1; tentativa <= TENTATIVAS; tentativa++) {
-    const { texto, motivo } = await pedir(mensagens, temperatura, limite);
+    const { texto, motivo, entrada, saida } = await pedir(mensagens, temperatura, limite);
+    if (uso) {
+      uso.entrada += entrada;
+      uso.saida += saida;
+      uso.chamadas += 1;
+    }
 
     if (texto) {
       if (motivo === "length") console.warn("[aviso] resposta cortada pelo limite de tokens");
