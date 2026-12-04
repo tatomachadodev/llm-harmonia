@@ -22,7 +22,9 @@ async function pedir(mensagens, temperatura, maxTokens) {
   });
 
   if (!r.ok) {
-    throw new Error(`LLM respondeu ${r.status}: ${await r.text()}`);
+    const erro = new Error(`LLM respondeu ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    erro.status = r.status;
+    throw erro;
   }
 
   const dados = await r.json();
